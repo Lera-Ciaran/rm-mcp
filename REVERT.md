@@ -14,9 +14,16 @@ Both Claude clients currently run this copy, **with writes enabled**
 ## Writes are experimental on this account
 
 The write path still produces schema-4 index files with sha256 hashes, and this
-account is schema 3 throughout. Nobody has shown that works yet. Commit
+account was schema 3 throughout. Commit
 `9f74854` removed the patch's refusal to update a schema-3 root, and
 `REMARKABLE_READ_ONLY=1` was taken out of both configs.
+
+Tested 2026-11-26: creating the folder `/rm-mcp-test` was accepted (root
+`6e5638f7…` → `8082adde…`). The root index and the new folder's index are now
+schema 4 (`sha256(body)`); the existing documents keep schema-3 indexes and the
+account still reports `schemaVersion: 3` (the same mixed shape as the account
+in PR #22). The tablet showed the folder and synced without errors. Renames,
+moves and `remarkable_send` have not been tried yet.
 
 Safety net:
 
