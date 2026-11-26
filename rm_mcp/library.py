@@ -10,7 +10,7 @@ index), so anything derived from a document can be keyed by it.
 import threading
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Dict, Iterable, Iterator, Optional
+from typing import Dict, Iterable, Iterator, Optional, Tuple
 
 from rm_mcp.api import get_file_type
 from rm_mcp.paths import get_item_path, get_items_by_id
@@ -27,6 +27,8 @@ class LibraryEntry:
     page_count: Optional[int]  # from the synced .content, else the index, else None
     stale: bool = False  # the latest version could not be fetched yet
     parent: str = ""  # parent folder id; "" for the top level, "trash" when trashed
+    tags: Tuple[str, ...] = ()  # document tags
+    page_tags: Tuple[Tuple[int, Tuple[str, ...]], ...] = ()  # (tablet page, tags)
 
     @property
     def is_folder(self) -> bool:
@@ -66,6 +68,10 @@ class Library:
                 page_count=None if item.is_folder else _page_count(item),
                 stale=bool(getattr(item, "stale", False)),
                 parent=getattr(item, "Parent", "") or "",
+                tags=tuple(getattr(item, "tags", None) or ()),
+                page_tags=tuple(
+                    (p["page"], tuple(p["tags"])) for p in getattr(item, "page_tags", None) or ()
+                ),
             )
 
     def get(self, doc_id: str) -> Optional[LibraryEntry]:

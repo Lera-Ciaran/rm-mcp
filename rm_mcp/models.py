@@ -42,6 +42,10 @@ class Document:
     # say) and "pdf", "epub" or "notebook" (None when absent).
     page_count: Optional[int] = None
     file_type: Optional[str] = None
+    # From the .content file too: document tags, and [{page, tags}] for tags on
+    # single pages (tablet page numbers).
+    tags: List[str] = field(default_factory=list)
+    page_tags: List[Dict[str, Any]] = field(default_factory=list)
 
     @property
     def is_folder(self) -> bool:

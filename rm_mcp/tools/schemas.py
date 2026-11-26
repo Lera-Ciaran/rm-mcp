@@ -5,6 +5,11 @@ from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 
 
+class PageTags(BaseModel):
+    page: int = Field(description="Tablet page number.")
+    tags: List[str]
+
+
 class Doc(BaseModel):
     id: str = Field(description="Stable document id (UUID); pass it to the other tools.")
     name: str
@@ -12,6 +17,10 @@ class Doc(BaseModel):
     type: str = Field(description="notebook, pdf, epub or folder.")
     modified: Optional[str] = Field(None, description="Last modified on the tablet, ISO 8601.")
     page_count: Optional[int] = Field(None, description="Tablet pages, once the document is read.")
+    tags: List[str] = Field(default_factory=list, description="Tags on the document.")
+    page_tags: List[PageTags] = Field(
+        default_factory=list, description="Tags on single pages, by tablet page."
+    )
 
 
 class Hit(BaseModel):

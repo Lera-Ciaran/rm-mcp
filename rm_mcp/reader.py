@@ -122,7 +122,16 @@ def describe(snap: Snapshot, entry: LibraryEntry) -> Dict[str, Any]:
         "type": entry.kind,
         "modified": _iso(entry.modified),
         "page_count": None if entry.is_folder else _page_count(entry),
+        "tags": list(entry.tags),
+        "page_tags": [{"page": page, "tags": list(tags)} for page, tags in entry.page_tags],
     }
+
+
+def _has_tag(entry: LibraryEntry, tag: str) -> bool:
+    """True if the document or any of its pages carries `tag` (case-insensitive)."""
+    wanted = tag.strip().lower()
+    names = list(entry.tags) + [t for _page, tags in entry.page_tags for t in tags]
+    return any(name.lower() == wanted for name in names)
 
 
 # =============================================================================
@@ -400,6 +409,7 @@ def find(
     kind: Optional[str] = None,
     modified_after: Optional[str] = None,
     limit: int = 20,
+    tag: Optional[str] = None,
 ) -> Dict[str, Any]:
     snap = snapshot()
     if kind is not None and kind not in DOCUMENT_KINDS:
@@ -416,6 +426,8 @@ def find(
     if modified_after:
         after = _parse_date(modified_after)
         docs = [e for e in docs if _modified_key(e) > after]
+    if tag and tag.strip():
+        docs = [e for e in docs if _has_tag(e, tag)]
     docs.sort(key=_modified_key, reverse=True)
 
     index = _index()

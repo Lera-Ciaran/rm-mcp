@@ -41,13 +41,15 @@ async def remarkable_find(
     type: Optional[Literal["notebook", "pdf", "epub"]] = None,
     modified_after: Optional[str] = None,
     limit: int = 20,
+    tag: Optional[str] = None,
 ) -> FindResult:
     """Search the library: names, typed text, PDF/EPUB text, highlights and saved transcripts.
 
-    Every result carries the document's id, path, type, modified date and page
-    count, plus hits [{page, snippet}] with tablet page numbers. Without a query
-    it returns the most recently modified documents. Handwriting is searchable
-    once a transcript is saved with remarkable_save_transcript.
+    Every result carries the document's id, path, type, modified date, page
+    count and tags (tags, and page_tags [{page, tags}] for tags on single
+    pages), plus hits [{page, snippet}] with tablet page numbers. Without a
+    query it returns the most recently modified documents. Handwriting is
+    searchable once a transcript is saved with remarkable_save_transcript.
 
     Args:
         query: Words to look for. Omit to list recent documents.
@@ -55,6 +57,8 @@ async def remarkable_find(
         type: Only notebooks, PDFs or EPUBs.
         modified_after: ISO date or datetime, e.g. '2026-11-01'.
         limit: Maximum results (default 20, max 100).
+        tag: Only documents with this tag on the document or on any page
+            (case-insensitive).
     """
     return await _helpers.run_blocking(
         find_result,
@@ -63,4 +67,5 @@ async def remarkable_find(
         kind=type,
         modified_after=modified_after,
         limit=limit,
+        tag=tag,
     )

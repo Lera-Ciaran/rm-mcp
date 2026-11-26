@@ -152,7 +152,7 @@ def parse_index(content: bytes) -> List[Dict[str, Any]]:
 
 
 # Bumped when a sync record gains a derived field; older records are refetched.
-RECORD_VERSION = 2
+RECORD_VERSION = 3
 
 
 def _is_deleted(page: Dict[str, Any]) -> bool:
@@ -162,35 +162,70 @@ def _is_deleted(page: Dict[str, Any]) -> bool:
     return bool(deleted)
 
 
+def _tag_names(tags: Any) -> List[str]:
+    if not isinstance(tags, list):
+        return []
+    return sorted(
+        {t["name"] for t in tags if isinstance(t, dict) and isinstance(t.get("name"), str)}
+    )
+
+
+def _page_tags(data: Dict[str, Any], page_ids: List[Any]) -> List[Dict[str, Any]]:
+    """``pageTags`` as [{page, tags}] by tablet page; tags on deleted pages are dropped."""
+    raw = data.get("pageTags")
+    if not isinstance(raw, list):
+        return []
+    number = {pid: n for n, pid in enumerate(page_ids, start=1) if isinstance(pid, str)}
+    by_page: Dict[int, set] = {}
+    for tag in raw:
+        if not isinstance(tag, dict) or not isinstance(tag.get("name"), str):
+            continue
+        page = number.get(tag.get("pageId"))
+        if page is not None:
+            by_page.setdefault(page, set()).add(tag["name"])
+    return [{"page": p, "tags": sorted(names)} for p, names in sorted(by_page.items())]
+
+
 def content_info(raw: bytes) -> Dict[str, Any]:
-    """Page count and file type from a document's .content file.
+    """Page count, file type and tags from a document's .content file.
 
     The page count is the first of: the firmware 3 ``cPages.pages`` list
     (pages marked deleted excluded), the format 1 ``pages`` list, or a positive
     ``pageCount``. None when the file says nothing, which is common for a PDF
-    the tablet has not opened yet. An unreadable file gives None, not an error.
+    the tablet has not opened yet. ``tags`` are the document's tags and
+    ``page_tags`` the tags on single pages, by tablet page number. An
+    unreadable file gives None and no tags, not an error.
     """
+    empty = {"page_count": None, "file_type": None, "tags": [], "page_tags": []}
     try:
         data = json.loads(raw.decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
-        return {"page_count": None, "file_type": None}
+        return empty
     if not isinstance(data, dict):
-        return {"page_count": None, "file_type": None}
+        return empty
 
     page_count: Optional[int] = None
+    page_ids: List[Any] = []
     cpages = data.get("cPages")
     if isinstance(cpages, dict) and isinstance(cpages.get("pages"), list):
         pages = [p for p in cpages["pages"] if isinstance(p, dict) and not _is_deleted(p)]
         page_count = len(pages)
+        page_ids = [p.get("id") for p in pages]
     elif isinstance(data.get("pages"), list):
         page_count = len(data["pages"])
+        page_ids = list(data["pages"])
     elif isinstance(data.get("pageCount"), int) and data["pageCount"] > 0:
         page_count = data["pageCount"]
 
     file_type = data.get("fileType")
     if file_type not in ("pdf", "epub", "notebook"):
         file_type = None
-    return {"page_count": page_count or None, "file_type": file_type}
+    return {
+        "page_count": page_count or None,
+        "file_type": file_type,
+        "tags": _tag_names(data.get("tags")),
+        "page_tags": _page_tags(data, page_ids),
+    }
 
 
 # Sentinel: "use the process-wide default" for the client's blob and state stores.
@@ -532,7 +567,12 @@ class RemarkableClient:
         doc_id = entry["id"]
         files = self._parse_index(self._get_file(entry["hash"], _index_filename(doc_id)))
         metadata: Dict[str, Any] = {}
-        content: Dict[str, Any] = {"page_count": None, "file_type": None}
+        content: Dict[str, Any] = {
+            "page_count": None,
+            "file_type": None,
+            "tags": [],
+            "page_tags": [],
+        }
         for blob in files:
             if blob["id"].endswith(".metadata"):
                 metadata = json.loads(self._get_file(blob["hash"], blob["id"]).decode("utf-8"))
@@ -577,6 +617,8 @@ class RemarkableClient:
             stale=stale,
             page_count=content.get("page_count"),
             file_type=content.get("file_type"),
+            tags=list(content.get("tags") or []),
+            page_tags=list(content.get("page_tags") or []),
         )
 
     def _load_state_once(self) -> None:
