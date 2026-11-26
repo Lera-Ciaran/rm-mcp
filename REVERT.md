@@ -4,16 +4,44 @@ This checkout (`~/Code/rm-mcp`, branch `local/schema-v3`, based on tag `v2.0.0`)
 patches rm-mcp so it can read reMarkable accounts whose sync root reports
 `schemaVersion: 3`. Upstream issue: https://github.com/wavyrai/rm-mcp/issues/23
 
-Both Claude clients currently run this copy, read-only:
+Both Claude clients currently run this copy, **with writes enabled**
+(since 2026-11-26):
 
 ```
 /opt/homebrew/bin/uvx --from /Users/ciaran/Code/rm-mcp rm-mcp
-env REMARKABLE_READ_ONLY=1
 ```
 
-Keep `REMARKABLE_READ_ONLY=1` while on the patch. The write path still produces
-schema-4 index files; the patch also refuses root updates on a schema-3
-account, but read-only mode is the main guard.
+## Writes are experimental on this account
+
+The write path still produces schema-4 index files with sha256 hashes, and this
+account is schema 3 throughout. Nobody has shown that works yet. Commit
+`9f74854` removed the patch's refusal to update a schema-3 root, and
+`REMARKABLE_READ_ONLY=1` was taken out of both configs.
+
+Safety net:
+
+- `backup/<timestamp>/` holds every blob of the library and the root hash and
+  generation from before writes were turned on (`manifest.json`). It is kept
+  out of git.
+- `remarkable_undo` reverses the last change made through rm-mcp.
+- If the library or tablet sync breaks, move the root back to the snapshot
+  (this also undoes anything changed afterwards, on the tablet too):
+
+  ```bash
+  cd ~/Code/rm-mcp && uv run python -I backup/rollback_root.py backup/20261126T143449Z
+  ```
+
+  That is a dry run; add `--yes` to do it, then sync the tablet.
+
+To go back to read-only:
+
+- Claude Code: `claude mcp remove remarkable -s user`, then
+  `claude mcp add remarkable -s user -e REMARKABLE_READ_ONLY=1 -- /opt/homebrew/bin/uvx --from /Users/ciaran/Code/rm-mcp rm-mcp`
+- Claude desktop: add `"env": {"REMARKABLE_READ_ONLY": "1"}` to the
+  `remarkable` entry.
+- To restore the code refusal as well: `git revert 9f74854`.
+
+Restart the clients after any of these.
 
 ## 1. Check whether a release fixes it
 
@@ -78,9 +106,9 @@ other way round).
 
 ## Notes
 
-- `uvx --from <dir>` caches the built package. After editing code here, force
-  a rebuild with `uv cache clean rm-mcp` (or add `--refresh` once) and restart
-  the client.
+- `uvx --from <dir>` caches the built package. `[tool.uv] cache-keys` in
+  `pyproject.toml` (local only) makes it rebuild when any `rm_mcp/*.py` file
+  changes; restart the client after editing code.
 - Run the tests with `uv sync --all-extras && uv run pytest -q`.
 - Read-only repro of the hash mismatch: compare `sha256(body)` of
   `root.docSchema` with the schema-3 hash (see `schema3_index_hash` in
