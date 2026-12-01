@@ -22,8 +22,13 @@ Tested 2026-11-26: creating the folder `/rm-mcp-test` was accepted (root
 `6e5638f7…` → `8082adde…`). The root index and the new folder's index are now
 schema 4 (`sha256(body)`); the existing documents keep schema-3 indexes and the
 account still reports `schemaVersion: 3` (the same mixed shape as the account
-in PR #22). The tablet showed the folder and synced without errors. Renames,
-moves and `remarkable_send` have not been tried yet.
+in PR #22). The tablet showed the folder and synced without errors.
+
+Tested 2026-12-01: `remarkable_send(format="notebook")` (commit `816f33a`) put
+"Notebook test" in `/rm-mcp-test` (root `77a604f3…` → `7aa15bd5…`, backup
+`backup/20261201T143431Z`). On the tablet it opened, its template could be
+changed, the typed text and styles showed correctly, and the blank page took
+handwriting. Renames and moves have not been tried yet.
 
 Safety net:
 
