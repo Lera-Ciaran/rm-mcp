@@ -28,7 +28,18 @@ Tested 2026-12-01: `remarkable_send(format="notebook")` (commit `816f33a`) put
 "Notebook test" in `/rm-mcp-test` (root `77a604f3…` → `7aa15bd5…`, backup
 `backup/20261201T143431Z`). On the tablet it opened, its template could be
 changed, the typed text and styles showed correctly, and the blank page took
-handwriting. Renames and moves have not been tried yet.
+handwriting.
+
+Tested 2026-12-01: `remarkable_organize` and `remarkable_undo` in
+`/rm-mcp-test` (backup `backup/20261201T155021Z`, made with
+`backup/snapshot.py`). Two batches: create `/rm-mcp-test/Moved` and rename
+"Notebook test" to "Notebook renamed" (root `b552aaed…` → `9621d43f…`), then
+move it into `Moved` (→ `b6d41dce…`). The tablet showed the renamed notebook in
+the new folder and synced fine. Undoing the move and then the rename put it
+back as "Notebook test" (→ `9621d43f…` → `153a4381…`); the `Moved` folder stays
+because undo never deletes, and reusing a token is refused. A batch may change
+each item only once, and organize refuses to run without the local index (its
+undo log).
 
 Safety net:
 
