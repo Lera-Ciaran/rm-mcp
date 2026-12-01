@@ -4,11 +4,11 @@ None of them deletes anything. Each write is one root commit, refused before
 any upload when a path is outside the write scope (see rm_mcp/write_scope.py).
 """
 
-from typing import List, Optional
+from typing import List, Literal, Optional
 
 from mcp.types import ToolAnnotations
 
-from rm_mcp import writes
+from rm_mcp import notebook, writes
 from rm_mcp.apps import REVIEW, ui_meta
 from rm_mcp.server import mcp
 from rm_mcp.tools import _helpers
@@ -39,9 +39,14 @@ UNDO_ANNOTATIONS = ToolAnnotations(
 
 @mcp.tool(title=SEND_ANNOTATIONS.title, annotations=SEND_ANNOTATIONS)
 async def remarkable_send(
-    source: str, folder: Optional[str] = None, title: Optional[str] = None
+    source: str,
+    folder: Optional[str] = None,
+    title: Optional[str] = None,
+    format: Literal["pdf", "notebook"] = "pdf",
+    template: str = notebook.DEFAULT_TEMPLATE,
+    blank_pages: int = 1,
 ) -> SendResult:
-    """Put a PDF, EPUB or image on the reMarkable.
+    """Put a PDF, EPUB, image or native notebook on the reMarkable.
 
     source is one of: a local file path (.pdf, .epub, .png, .jpg, or .md which
     is typeset), an http(s) URL to a PDF, EPUB, PNG or JPEG (up to 100 MB,
@@ -52,14 +57,26 @@ async def remarkable_send(
     is added in one commit; nothing existing is changed. There is no undo for
     a send.
 
+    With format='notebook', Markdown becomes a native notebook instead of a PDF:
+    the text goes on page 1 as typed text (headings, bullets and checkboxes in
+    the tablet's own styles), followed by blank_pages empty pages to write on.
+    Every page uses `template`, and it can be changed on the tablet like any
+    notebook made there. Use it for notes to be written in (meeting notes, 1-1s).
+
     Args:
         source: File path, URL, or Markdown text.
         folder: Destination folder. '/A/B' is a path from the top; a path without
             a leading '/' is under the default write folder. Missing folders
             are created. Omitted: the default write folder (see remarkable_status).
         title: Name on the tablet. Default: the file name, or the first heading.
+        format: 'pdf' (default) or 'notebook' (Markdown only).
+        template: For notebooks: the page template, as the tablet names it, e.g.
+            'P Lines small' (default), 'P Lines medium', 'P Grid small', 'Blank'.
+        blank_pages: For notebooks: empty pages after the text (default 1, max 20).
     """
-    return await _helpers.run_blocking(writes.send, source, folder, title)
+    return await _helpers.run_blocking(
+        writes.send, source, folder, title, format, template, blank_pages
+    )
 
 
 @mcp.tool(title=ORGANIZE_ANNOTATIONS.title, annotations=ORGANIZE_ANNOTATIONS, meta=ui_meta(REVIEW))

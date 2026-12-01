@@ -382,6 +382,40 @@ def new_folder(name: str, parent_id: str, folder_id: Optional[str] = None) -> Ne
     return NewDocument(folder_id, [(f"{folder_id}.metadata", serialize_metadata(metadata))])
 
 
+def new_notebook(
+    name: str,
+    parent_id: str,
+    content: Dict[str, Any],
+    pages: List[Tuple[str, Optional[bytes]]],
+    doc_id: Optional[str] = None,
+) -> NewDocument:
+    """A native notebook: .content, .metadata and one .rm per page with content.
+
+    `content` and `pages` come from `rm_mcp.notebook.build`; a blank page has no
+    .rm file, as on the tablet.
+    """
+    doc_id = doc_id or str(uuid.uuid4())
+    now = now_ms()
+    metadata = {
+        "createdTime": now,
+        "lastModified": now,
+        "lastOpened": "0",
+        "lastOpenedPage": 0,
+        "new": False,
+        "parent": parent_id,
+        "pinned": False,
+        "source": "",
+        "type": "DocumentType",
+        "visibleName": name,
+    }
+    files = [
+        (f"{doc_id}.content", (json.dumps(content, indent=4, sort_keys=True) + "\n").encode()),
+        (f"{doc_id}.metadata", serialize_metadata(metadata)),
+    ]
+    files += [(f"{doc_id}/{pid}.rm", data) for pid, data in pages if data is not None]
+    return NewDocument(doc_id, files)
+
+
 def new_document(
     name: str, parent_id: str, data: bytes, kind: str, page_count: int, doc_id: Optional[str] = None
 ) -> NewDocument:

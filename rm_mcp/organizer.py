@@ -13,7 +13,7 @@ Every change is pinned to the version of the document it was planned against
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from mcp.server.mcpserver.exceptions import ToolError
 
@@ -403,8 +403,13 @@ def plan_send(
     data: bytes,
     kind: str,
     page_count: int,
+    make_doc: Optional[Callable[[str, str], NewDocument]] = None,
 ) -> Plan:
-    """Plan a new document in `folder`, creating missing folders inside the scope."""
+    """Plan a new document in `folder`, creating missing folders inside the scope.
+
+    `make_doc(title, parent_id)` builds the document instead of a PDF/EPUB from
+    `data` (used for native notebooks).
+    """
     title = title.strip()
     if not title or "/" in title:
         raise PlanError(f"'{title}' is not a usable title (empty or contains '/').", "invalid_name")
@@ -412,7 +417,10 @@ def plan_send(
     full = tree.full_location(folder)
     scope.check(normalize(f"{full.rstrip('/')}/{title}"), "destination")
     parent_id = tree.ensure_folder(full, create=True)
-    doc = new_document(title, parent_id, data, kind, page_count)
+    if make_doc is not None:
+        doc = make_doc(title, parent_id)
+    else:
+        doc = new_document(title, parent_id, data, kind, page_count)
     tree.nodes[doc.doc_id] = Node(doc.doc_id, title, parent_id, False, new=True)
     after = tree.path(doc.doc_id)
     scope.check(after, "destination")

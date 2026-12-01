@@ -41,6 +41,7 @@ class Source:
     origin: str  # file, url or markdown
     page_count: int
     image: Optional[Dict[str, Any]] = None  # {width, height, name} for an image source
+    markdown: Optional[str] = None  # the Markdown text, when origin is markdown
 
 
 def sniff(data: bytes) -> Optional[str]:
@@ -159,7 +160,7 @@ def _from_markdown(text: str, title: Optional[str]) -> Source:
         data = markdown_to_pdf(text, title)
     except ValueError as e:
         raise ToolError(f"{e} Nothing was sent.")
-    return Source(data, "pdf", title, "markdown", page_count(data, "pdf"))
+    return Source(data, "pdf", title, "markdown", page_count(data, "pdf"), markdown=text)
 
 
 def _from_file(path: Path, title: Optional[str]) -> Source:

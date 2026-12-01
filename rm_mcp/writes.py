@@ -17,9 +17,15 @@ from typing import Any, Dict, List, Optional
 
 from mcp.server.mcpserver.exceptions import ToolError
 
-from rm_mcp import organizer, sources, write_scope
+from rm_mcp import notebook, organizer, sources, write_scope
 from rm_mcp.clients.cloud import RootConflict
-from rm_mcp.clients.organize import ChangedSinceRead, LibraryWriter, Restore, RootGuardError
+from rm_mcp.clients.organize import (
+    ChangedSinceRead,
+    LibraryWriter,
+    Restore,
+    RootGuardError,
+    new_notebook,
+)
 from rm_mcp.paths import _apply_root_filter, _get_root_path
 from rm_mcp.tools import _helpers
 from rm_mcp.tools.schemas import OrganizeResult, PlannedChange, SendResult, UndoResult
@@ -155,12 +161,43 @@ def _reserve_undo(plan: organizer.Plan) -> str:
 # =============================================================================
 
 
-def send(source: str, folder: Optional[str] = None, title: Optional[str] = None) -> SendResult:
+def send(
+    source: str,
+    folder: Optional[str] = None,
+    title: Optional[str] = None,
+    format: str = "pdf",
+    template: str = notebook.DEFAULT_TEMPLATE,
+    blank_pages: int = 1,
+) -> SendResult:
     scope = write_scope.current()
+    if format not in ("pdf", "notebook"):
+        raise ToolError(f"format='{format}' is not one of pdf, notebook. Nothing was sent.")
     loaded = sources.load(source, title)
+    make_doc = None
+    kind, page_count, size = loaded.kind, loaded.page_count, len(loaded.data)
+    if format == "notebook":
+        if loaded.markdown is None:
+            raise ToolError(
+                "format='notebook' needs Markdown (text or a .md file); a PDF or EPUB can only "
+                "be sent as is. Nothing was sent."
+            )
+        content, pages = notebook.build(loaded.markdown, template, blank_pages)
+
+        def make_doc(name: str, parent_id: str):
+            return new_notebook(name, parent_id, content, pages)
+
+        kind, page_count = "notebook", len(pages)
+        size = sum(len(data) for _pid, data in pages if data is not None)
     client, items = _fresh_collection()
     plan = organizer.plan_send(
-        items, scope, folder, loaded.title, loaded.data, loaded.kind, loaded.page_count
+        items,
+        scope,
+        folder,
+        loaded.title,
+        loaded.data,
+        loaded.kind,
+        loaded.page_count,
+        make_doc=make_doc,
     )
     result = _commit(LibraryWriter(client).apply, [], plan.new_docs())
     doc = plan.steps[-1]
@@ -182,9 +219,9 @@ def send(source: str, folder: Optional[str] = None, title: Optional[str] = None)
         id=doc.id,
         name=loaded.title,
         path=_apply_root_filter(doc.after, root),
-        type=loaded.kind,
-        page_count=loaded.page_count,
-        size_bytes=len(loaded.data),
+        type=kind,
+        page_count=page_count,
+        size_bytes=size,
         source=loaded.origin,
         image=loaded.image,
         created_folders=[_apply_root_filter(s.after, root) for s in plan.steps[:-1]],

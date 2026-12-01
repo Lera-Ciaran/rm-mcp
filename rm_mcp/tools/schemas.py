@@ -230,7 +230,7 @@ class SendResult(BaseModel):
     id: str
     name: str
     path: str
-    type: str = Field(description="pdf or epub.")
+    type: str = Field(description="pdf, epub or notebook.")
     page_count: int
     size_bytes: int
     source: str = Field(description="file, url or markdown.")
