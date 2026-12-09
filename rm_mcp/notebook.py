@@ -37,6 +37,45 @@ Style = si.ParagraphStyle
 DEFAULT_TEMPLATE = "P Lines small"
 MAX_BLANK_PAGES = 20
 
+# Pens by friendly name -> the tool name the tablet stores in .content
+# extraMetadata ("LastPen", "Last<Tool>Color", "Last<Tool>Size").
+PENS = {
+    "ballpoint": "Ballpointv2",
+    "fineliner": "Finelinerv2",
+    "marker": "Markerv2",
+    "pencil": "Pencilv2",
+    "mechanical_pencil": "SharpPencilv2",
+    "paintbrush": "Paintbrushv2",
+    "calligraphy": "Calligraphy",
+}
+PEN_SIZES = (1, 2, 3)  # thin, medium, thick, as the tablet's size picker
+DEFAULT_PEN_SIZE = 2
+
+
+def pen_settings(pen: Optional[str], size: Optional[int] = None) -> Dict[str, str]:
+    """extraMetadata that opens the notebook with `pen` selected, at `size`.
+
+    No pen means no settings: the tablet then uses its own default pen.
+    """
+    if not pen:
+        if size is not None:
+            raise ValueError("pen_size needs a pen.")
+        return {}
+    key = pen.strip().lower().replace(" ", "_").replace("-", "_")
+    if key not in PENS:
+        raise ValueError(f"pen '{pen}' is not one of {', '.join(PENS)}.")
+    size = DEFAULT_PEN_SIZE if size is None else int(size)
+    if size not in PEN_SIZES:
+        raise ValueError("pen_size must be 1 (thin), 2 (medium) or 3 (thick).")
+    tool = PENS[key]
+    return {
+        "LastActiveTool": "primary",
+        "LastPen": tool,
+        f"Last{tool}Color": "Black",
+        f"Last{tool}Size": str(size),
+    }
+
+
 # Typed text box position and width, as the tablet places it.
 _TEXT_X, _TEXT_Y, _TEXT_WIDTH = -468.0, 234.0, 936.0
 _FIRST_CHAR = 16  # counter of the first character's CrdtId (author 1)
@@ -178,7 +217,12 @@ def _page_index(n: int) -> str:
     return key + chr(ord("a") + n)
 
 
-def content(page_ids: List[str], template: str, author: uuid.UUID) -> dict:
+def content(
+    page_ids: List[str],
+    template: str,
+    author: uuid.UUID,
+    extra_metadata: Optional[Dict[str, str]] = None,
+) -> dict:
     """The notebook's .content, shaped like the tablet's own (firmware 3, format 2)."""
     return {
         "cPages": {
@@ -196,7 +240,7 @@ def content(page_ids: List[str], template: str, author: uuid.UUID) -> dict:
         },
         "coverPageNumber": 0,
         "documentMetadata": {},
-        "extraMetadata": {},
+        "extraMetadata": dict(extra_metadata or {}),
         "fileType": "notebook",
         "fontName": "",
         "formatVersion": 2,
@@ -212,13 +256,19 @@ def content(page_ids: List[str], template: str, author: uuid.UUID) -> dict:
 
 
 def build(
-    markdown: Optional[str], template: str = DEFAULT_TEMPLATE, blank_pages: int = 1
+    markdown: Optional[str],
+    template: str = DEFAULT_TEMPLATE,
+    blank_pages: int = 1,
+    pen: Optional[str] = None,
+    pen_size: Optional[int] = None,
 ) -> Tuple[dict, List[Tuple[str, Optional[bytes]]]]:
     """(.content, [(page id, page file or None for a blank page)]) for a new notebook.
 
     The Markdown, if any, goes on the first page as typed text; `blank_pages`
-    empty pages follow. A notebook always has at least one page.
+    empty pages follow. A notebook always has at least one page. With `pen`,
+    the notebook opens with that pen selected (see PENS).
     """
+    settings = pen_settings(pen, pen_size)
     template = (template or DEFAULT_TEMPLATE).strip()
     blank_pages = max(0, min(int(blank_pages), MAX_BLANK_PAGES))
     author = uuid.uuid4()
@@ -229,4 +279,4 @@ def build(
     pages += [(str(uuid.uuid4()), None) for _ in range(blank_pages)]
     if not pages:
         pages.append((str(uuid.uuid4()), None))
-    return content([pid for pid, _ in pages], template, author), pages
+    return content([pid for pid, _ in pages], template, author, settings), pages

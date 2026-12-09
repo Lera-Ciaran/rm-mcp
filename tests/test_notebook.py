@@ -91,6 +91,41 @@ def test_page_index_keys_keep_order_past_26_pages():
     assert keys == sorted(keys) and len(set(keys)) == 80
 
 
+def test_pen_settings_match_the_tablets_own_keys():
+    content, _pages = notebook.build("text", pen="fineliner", pen_size=1)
+    assert content["extraMetadata"] == {
+        "LastActiveTool": "primary",
+        "LastPen": "Finelinerv2",
+        "LastFinelinerv2Color": "Black",
+        "LastFinelinerv2Size": "1",
+    }
+    assert notebook.pen_settings("Mechanical pencil")["LastPen"] == "SharpPencilv2"
+    assert notebook.pen_settings("ballpoint")["LastBallpointv2Size"] == "2"
+    assert notebook.build("text")[0]["extraMetadata"] == {}  # tablet default
+
+
+@pytest.mark.parametrize(
+    "pen, size, error",
+    [("crayon", None, "not one of"), ("marker", 4, "pen_size must"), (None, 2, "needs a pen")],
+)
+def test_pen_settings_refuse_unknown_values(pen, size, error):
+    with pytest.raises(ValueError, match=error):
+        notebook.pen_settings(pen, size)
+
+
+async def test_send_notebook_with_pen_and_env_default(cloud, monkeypatch):
+    sent = await data("remarkable_send", source="# Pen", format="notebook", pen="marker")
+    content = json.loads(_doc_files(cloud, sent["id"])[f"{sent['id']}.content"])
+    assert content["extraMetadata"]["LastPen"] == "Markerv2"
+
+    monkeypatch.setenv("REMARKABLE_NOTEBOOK_PEN", "pencil")
+    monkeypatch.setenv("REMARKABLE_NOTEBOOK_PEN_SIZE", "3")
+    sent = await data("remarkable_send", source="# Env", format="notebook")
+    content = json.loads(_doc_files(cloud, sent["id"])[f"{sent['id']}.content"])
+    assert content["extraMetadata"]["LastPen"] == "Pencilv2"
+    assert content["extraMetadata"]["LastPencilv2Size"] == "3"
+
+
 def test_build_defaults_and_limits():
     content, pages = notebook.build("", blank_pages=0)
     assert len(pages) == 1 and pages[0][1] is None  # never zero pages

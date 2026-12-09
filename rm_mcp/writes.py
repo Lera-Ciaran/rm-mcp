@@ -12,6 +12,7 @@ Synchronous; tools call these through ``run_blocking``.
 
 import hashlib
 import logging
+import os
 import uuid
 from typing import Any, Dict, List, Optional
 
@@ -168,10 +169,17 @@ def send(
     format: str = "pdf",
     template: str = notebook.DEFAULT_TEMPLATE,
     blank_pages: int = 1,
+    pen: Optional[str] = None,
+    pen_size: Optional[int] = None,
 ) -> SendResult:
     scope = write_scope.current()
     if format not in ("pdf", "notebook"):
         raise ToolError(f"format='{format}' is not one of pdf, notebook. Nothing was sent.")
+    if pen is None and pen_size is None:
+        # Optional defaults, so every notebook can open with the same pen.
+        pen = os.environ.get("REMARKABLE_NOTEBOOK_PEN") or None
+        env_size = os.environ.get("REMARKABLE_NOTEBOOK_PEN_SIZE")
+        pen_size = int(env_size) if pen and env_size and env_size.isdigit() else None
     loaded = sources.load(source, title)
     make_doc = None
     kind, page_count, size = loaded.kind, loaded.page_count, len(loaded.data)
@@ -181,7 +189,12 @@ def send(
                 "format='notebook' needs Markdown (text or a .md file); a PDF or EPUB can only "
                 "be sent as is. Nothing was sent."
             )
-        content, pages = notebook.build(loaded.markdown, template, blank_pages)
+        try:
+            content, pages = notebook.build(
+                loaded.markdown, template, blank_pages, pen=pen, pen_size=pen_size
+            )
+        except ValueError as e:
+            raise ToolError(f"{e} Nothing was sent.")
 
         def make_doc(name: str, parent_id: str):
             return new_notebook(name, parent_id, content, pages)

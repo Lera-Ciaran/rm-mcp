@@ -45,6 +45,18 @@ async def remarkable_send(
     format: Literal["pdf", "notebook"] = "pdf",
     template: str = notebook.DEFAULT_TEMPLATE,
     blank_pages: int = 1,
+    pen: Optional[
+        Literal[
+            "ballpoint",
+            "fineliner",
+            "marker",
+            "pencil",
+            "mechanical_pencil",
+            "paintbrush",
+            "calligraphy",
+        ]
+    ] = None,
+    pen_size: Optional[Literal[1, 2, 3]] = None,
 ) -> SendResult:
     """Put a PDF, EPUB, image or native notebook on the reMarkable.
 
@@ -73,9 +85,12 @@ async def remarkable_send(
         template: For notebooks: the page template, as the tablet names it, e.g.
             'P Lines small' (default), 'P Lines medium', 'P Grid small', 'Blank'.
         blank_pages: For notebooks: empty pages after the text (default 1, max 20).
+        pen: For notebooks: the pen selected when it is opened. Omitted: the
+            REMARKABLE_NOTEBOOK_PEN setting if set, else the tablet's default.
+        pen_size: For notebooks with a pen: 1 thin, 2 medium (default), 3 thick.
     """
     return await _helpers.run_blocking(
-        writes.send, source, folder, title, format, template, blank_pages
+        writes.send, source, folder, title, format, template, blank_pages, pen, pen_size
     )
 
 
