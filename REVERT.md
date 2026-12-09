@@ -41,6 +41,10 @@ because undo never deletes, and reusing a token is refused. A batch may change
 each item only once, and organize refuses to run without the local index (its
 undo log).
 
+Tested 2026-12-09: `remarkable_send(format="notebook", pen="fineliner",
+pen_size=1)` (commit `8b31e79`) sent "Pen test" to `/rm-mcp-test`; on the
+tablet it opened with the thin fineliner selected.
+
 Safety net:
 
 - `backup/<timestamp>/` holds every blob of the library and the root hash and
