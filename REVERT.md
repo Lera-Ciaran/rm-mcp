@@ -45,6 +45,11 @@ Tested 2026-12-09: `remarkable_send(format="notebook", pen="fineliner",
 pen_size=1)` (commit `8b31e79`) sent "Pen test" to `/rm-mcp-test`; on the
 tablet it opened with the thin fineliner selected.
 
+Both configs set `REMARKABLE_NOTEBOOK_PEN=ballpoint` and
+`REMARKABLE_NOTEBOOK_PEN_SIZE=2` (2026-12-09), so new notebooks open with the
+medium ballpoint. Remove those two `env` entries (desktop config backup:
+`claude_desktop_config.json.bak-rm-mcp-pen`) to go back to the tablet's default.
+
 Safety net:
 
 - `backup/<timestamp>/` holds every blob of the library and the root hash and
