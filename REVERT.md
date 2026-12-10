@@ -145,3 +145,10 @@ other way round).
 - Read-only repro of the hash mismatch: compare `sha256(body)` of
   `root.docSchema` with the schema-3 hash (see `schema3_index_hash` in
   `rm_mcp/clients/cloud.py`).
+
+## Notebook text position (verified 2026-12-10)
+
+New notebooks start typed text at y=40 instead of the tablet's own y=234,
+removing the empty band at the top of the first page. Tried on the tablet:
+80 was still too low, 0 too close to the edge, 40 right ("Margin test 3" in
+/rm-mcp-test). To go back, set `_TEXT_Y` in `rm_mcp/notebook.py` to 234.0.

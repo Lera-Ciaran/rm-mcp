@@ -76,8 +76,10 @@ def pen_settings(pen: Optional[str], size: Optional[int] = None) -> Dict[str, st
     }
 
 
-# Typed text box position and width, as the tablet places it.
-_TEXT_X, _TEXT_Y, _TEXT_WIDTH = -468.0, 234.0, 936.0
+# Typed text box position and width. The tablet itself starts typed text at
+# y=234 (an eighth of the 1872-high page), which leaves a wide empty band at
+# the top. 0 was too tight and 80 still too low on the tablet; 40 is between.
+_TEXT_X, _TEXT_Y, _TEXT_WIDTH = -468.0, 40.0, 936.0
 _FIRST_CHAR = 16  # counter of the first character's CrdtId (author 1)
 
 

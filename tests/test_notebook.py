@@ -74,6 +74,14 @@ def test_text_page_reads_back_with_styles():
     assert [(p.style.value, str(p)) for p in text.contents] == paragraphs
 
 
+def test_text_starts_near_the_top_of_the_page():
+    page = notebook.text_page([(S.PLAIN, "Hello")], uuid.uuid4())
+    root = read_tree(io.BytesIO(page)).root_text
+    # The page is 1872 high; the tablet's own 234 left a wide empty band.
+    assert root.pos_y == 40.0
+    assert (root.pos_x, root.width) == (-468.0, 936.0)
+
+
 def test_build_sets_the_template_on_every_page():
     content, pages = notebook.build(MARKDOWN, "P Grid small", blank_pages=2)
 
