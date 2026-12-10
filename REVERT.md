@@ -1,8 +1,15 @@
 # Local schema-3 patch: how to go back to the official release
 
-This checkout (`~/Code/rm-mcp`, branch `local/schema-v3`, based on tag `v2.0.0`)
-patches rm-mcp so it can read reMarkable accounts whose sync root reports
-`schemaVersion: 3`. Upstream issue: https://github.com/wavyrai/rm-mcp/issues/23
+This checkout (`~/Code/rm-mcp`, branch `local/schema-v3`) is upstream `v2.1.2`
+plus local features: tags, native notebook sends, pen choice and text position.
+It was first a patch on `v2.0.0` to read accounts whose sync root reports
+`schemaVersion: 3` (issue https://github.com/wavyrai/rm-mcp/issues/23). That fix
+is upstream since 2.0.1 (PR #24), so on 2026-12-10 the branch was rebased onto
+`v2.1.2` and the local fix and its write refusal were dropped. The pre-rebase
+branch is kept locally as `backup/pre-rebase-v2.0.0`.
+
+Remotes: `origin` is upstream (wavyrai/rm-mcp); `fork` is
+https://github.com/Lera-Ciaran/rm-mcp, where this branch is pushed.
 
 Both Claude clients currently run this copy, **with writes enabled**
 (since 2026-11-26):
@@ -14,9 +21,10 @@ Both Claude clients currently run this copy, **with writes enabled**
 ## Writes are experimental on this account
 
 The write path still produces schema-4 index files with sha256 hashes, and this
-account was schema 3 throughout. Commit
-`9f74854` removed the patch's refusal to update a schema-3 root, and
-`REMARKABLE_READ_ONLY=1` was taken out of both configs.
+account was schema 3 throughout. Upstream allows
+this (it writes schema-4 indexes and only reads schema-3 ones), and
+`REMARKABLE_READ_ONLY=1` was taken out of both configs. (Before the rebase,
+local commit `9f74854` removed a refusal that only the local fix had added.)
 
 Tested 2026-11-26: creating the folder `/rm-mcp-test` was accepted (root
 `6e5638f7…` → `8082adde…`). The root index and the new folder's index are now
@@ -24,7 +32,7 @@ schema 4 (`sha256(body)`); the existing documents keep schema-3 indexes and the
 account still reports `schemaVersion: 3` (the same mixed shape as the account
 in PR #22). The tablet showed the folder and synced without errors.
 
-Tested 2026-12-01: `remarkable_send(format="notebook")` (commit `816f33a`) put
+Tested 2026-12-01: `remarkable_send(format="notebook")` (commit `816f33a`, now `5546704` after the rebase) put
 "Notebook test" in `/rm-mcp-test` (root `77a604f3…` → `7aa15bd5…`, backup
 `backup/20261201T143431Z`). On the tablet it opened, its template could be
 changed, the typed text and styles showed correctly, and the blank page took
@@ -71,7 +79,6 @@ To go back to read-only:
   `claude mcp add remarkable -s user -e REMARKABLE_READ_ONLY=1 -- /opt/homebrew/bin/uvx --from /Users/ciaran/Code/rm-mcp rm-mcp`
 - Claude desktop: add `"env": {"REMARKABLE_READ_ONLY": "1"}` to the
   `remarkable` entry.
-- To restore the code refusal as well: `git revert 9f74854`.
 
 Restart the clients after any of these.
 
